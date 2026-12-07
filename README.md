@@ -16,6 +16,7 @@ TypeQueue is designed to let you:
 - `typequeue.Consumer{}`: Consumes SQS messages in a type-strict way, processing messages concurrently and acknowledging them after processing.
 - `typequeue.BatchDispatcher{}`: Dispatches messages in Batches to increase throughput and save money (READ THE DOCS).
 - `typequeue_lambda.LambdaConsumer{}`: Similar to the `ProductionConsumer`, however it exposes `BatchItemFailures` so that only failed events will be retried.
+- `typequeue_nats.Dispatcher{}` & `typequeue_nats.Consumer{}`: NATS JetStream implementations of the same interfaces. The trace ID travels in the `X-Trace-ID` header. Messages are Ack'd on success, Nak'd (redelivered) on failure, and Term'd if they can't be unmarshaled. Delayed dispatch is not supported.
 - `MockDispatcher` & `MockConsumer`: Test-friendly implementations that let you simulate SQS behavior locally. Write beautiful unit tests and develop in a live mock environment without incurring AWS costs or using actual AWS credentials.
 - Generic & Type-Safe: Leverages Go generics (T any) to ensure compile-time type safety for your message payloads.
 
