@@ -63,7 +63,7 @@ func (l *TestLogger) Debugf(format string, v ...interface{}) {
 // createLocalStack starts a LocalStack container with SQS enabled and returns its endpoint.
 func createLocalStack(ctx context.Context) (testcontainers.Container, string, error) {
 	req := testcontainers.ContainerRequest{
-		Image:        "localstack/localstack:latest",
+		Image:        "localstack/localstack:4.9",
 		ExposedPorts: []string{"4566/tcp"},
 		Env: map[string]string{
 			"SERVICES": "sqs",

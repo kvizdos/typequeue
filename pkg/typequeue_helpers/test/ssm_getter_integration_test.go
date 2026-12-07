@@ -19,7 +19,7 @@ import (
 // createLocalStackContainer starts LocalStack with SSM enabled and returns its endpoint.
 func createLocalStackContainer(ctx context.Context) (testcontainers.Container, string, error) {
 	req := testcontainers.ContainerRequest{
-		Image:        "localstack/localstack:latest",
+		Image:        "localstack/localstack:4.9",
 		ExposedPorts: []string{"4566/tcp"},
 		Env: map[string]string{
 			"SERVICES": "ssm", // enable SSM service
