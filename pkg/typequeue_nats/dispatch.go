@@ -10,6 +10,14 @@ import (
 	"github.com/nats-io/nats.go"
 )
 
+// Idempotent can be implemented by a message to control the Nats-Msg-Id it is
+// published with. JetStream drops a publish whose Nats-Msg-Id it has already seen
+// within the stream's Duplicates window, so returning an existing idempotency key
+// makes re-dispatching the same event safe. Returning "" falls back to a random ID.
+type Idempotent interface {
+	Idempotent() string
+}
+
 // Dispatcher publishes messages to a NATS JetStream subject.
 type Dispatcher[T typequeue.SQSAbleMessage] struct {
 	JetStream JetStreamAPI
@@ -21,6 +29,7 @@ type Dispatcher[T typequeue.SQSAbleMessage] struct {
 
 // Dispatch publishes event to the targetQueue subject and returns the
 // Nats-Msg-Id used for the publish (which JetStream also uses for de-duplication).
+// If event implements Idempotent, its key is used as the Nats-Msg-Id.
 //
 // JetStream has no per-message delay, so passing a non-zero withDelaySeconds returns an error.
 func (p Dispatcher[T]) Dispatch(ctx context.Context, event T, targetQueue string, withDelaySeconds ...int64) (*string, error) {
@@ -49,6 +58,11 @@ func (p Dispatcher[T]) Dispatch(ctx context.Context, event T, targetQueue string
 	}
 
 	msgID := uuid.NewString()
+	if idem, ok := any(event).(Idempotent); ok {
+		if key := idem.Idempotent(); key != "" {
+			msgID = key
+		}
+	}
 	msg := nats.NewMsg(subject)
 	msg.Data = messageBody
 	msg.Header.Set(TraceIDHeader, traceID)

@@ -159,3 +159,29 @@ func TestIntegrationNATSRejectRedelivers(t *testing.T) {
 		t.Fatal("timed out waiting for redelivery")
 	}
 }
+
+func TestIntegrationNATSIdempotentDispatchDeduplicates(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping integration test")
+	}
+
+	ctx := context.Background()
+	container, nc, js := createNATS(t, ctx)
+	defer container.Terminate(ctx)
+	defer nc.Close()
+
+	dispatcher := typequeue_nats.Dispatcher[*IdempotentMessage]{JetStream: js}
+	dispatchCtx := context.WithValue(ctx, "trace-id", "test-trace-id")
+
+	for i := 0; i < 3; i++ {
+		msgID, err := dispatcher.Dispatch(dispatchCtx, &IdempotentMessage{Key: "order-123"}, "orders.created")
+		require.NoError(t, err)
+		assert.Equal(t, "order-123", *msgID)
+	}
+
+	stream, err := js.Stream(ctx, "ORDERS")
+	require.NoError(t, err)
+	info, err := stream.Info(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, uint64(1), info.State.Msgs, "duplicate publishes should be dropped by JetStream")
+}

@@ -105,3 +105,49 @@ func TestDispatcherDispatchPublishError(t *testing.T) {
 	assert.Nil(t, msgID)
 	assert.ErrorContains(t, err, "no responders")
 }
+
+// IdempotentMessage carries its own idempotency key.
+type IdempotentMessage struct {
+	TestMessage
+	Key string `json:"key"`
+}
+
+func (m *IdempotentMessage) Idempotent() string { return m.Key }
+
+var _ typequeue_nats.Idempotent = &IdempotentMessage{}
+
+func TestDispatcherDispatchUsesIdempotencyKey(t *testing.T) {
+	var captured *nats.Msg
+	dispatcher := typequeue_nats.Dispatcher[*IdempotentMessage]{
+		JetStream: &fakeJetStream{
+			PublishMsgFn: func(msg *nats.Msg) (*jetstream.PubAck, error) {
+				captured = msg
+				return &jetstream.PubAck{}, nil
+			},
+		},
+	}
+
+	ctx := context.WithValue(context.Background(), "trace-id", "test-trace-id")
+	msgID, err := dispatcher.Dispatch(ctx, &IdempotentMessage{Key: "order-123"}, "orders.created")
+	assert.NoError(t, err)
+	assert.Equal(t, "order-123", *msgID)
+	assert.Equal(t, "order-123", captured.Header.Get(nats.MsgIdHdr))
+}
+
+func TestDispatcherDispatchEmptyIdempotencyKeyFallsBack(t *testing.T) {
+	var captured *nats.Msg
+	dispatcher := typequeue_nats.Dispatcher[*IdempotentMessage]{
+		JetStream: &fakeJetStream{
+			PublishMsgFn: func(msg *nats.Msg) (*jetstream.PubAck, error) {
+				captured = msg
+				return &jetstream.PubAck{}, nil
+			},
+		},
+	}
+
+	ctx := context.WithValue(context.Background(), "trace-id", "test-trace-id")
+	msgID, err := dispatcher.Dispatch(ctx, &IdempotentMessage{}, "orders.created")
+	assert.NoError(t, err)
+	assert.NotEmpty(t, *msgID)
+	assert.Equal(t, *msgID, captured.Header.Get(nats.MsgIdHdr))
+}
